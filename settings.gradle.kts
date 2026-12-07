@@ -27,7 +27,6 @@ rootProject.name = "File Explorer"
 include(":baselineprofile")
 project(":baselineprofile").projectDir.mkdirs()
 include(":app")
-include(":baselineprofile")
 include(":terminal-emulator")
 include(":terminal-view")
 include(":proot")
