@@ -1,7 +1,16 @@
-name: arm64 CI
+name: ABI Build
 
 on:
   workflow_dispatch:
+    inputs:
+      abis:
+        description: "要构建的 ABI，逗号分隔；all = 全部（ABI: armeabi-v7a / arm64-v8a / x86 / x86_64 / universal）"
+        required: false
+        default: "arm64-v8a"
+      build_type:
+        description: "preRelease / release / debug"
+        required: false
+        default: "preRelease"
 
 permissions:
   contents: read
@@ -11,9 +20,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build pre-release APK (arm64-v8a)
+  # 把用户输入的 abis 拆成 matrix 列表
+  plan:
     runs-on: ubuntu-24.04
+    outputs:
+      abis: ${{ steps.set.outputs.abis }}
+    steps:
+      - id: set
+        run: |
+          INPUT="${{ github.event.inputs.abis }}"
+          if [ -z "$INPUT" ] || [ "$INPUT" = "all" ]; then
+            echo 'abis=["armeabi-v7a","arm64-v8a","x86","x86_64","universal"]' >> "$GITHUB_OUTPUT"
+          else
+            # 逗号分隔 → JSON 数组
+            JSON=$(python3 -c "import os,sys,json; print(json.dumps([x.strip() for x in os.environ['INPUT'].split(',') if x.strip()]))" 2>/dev/null)
+            if [ -z "$JSON" ]; then
+              JSON=$(printf '%s' "$INPUT" | tr ',' '\n' | sed 's/.*/"&"/' | paste -sd, -)
+              JSON="[$JSON]"
+            fi
+            echo "abis=$JSON" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build ${{ matrix.abi }} (${{ github.event.inputs.build_type }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: ${{ fromJSON(needs.plan.outputs.abis) }}
 
     steps:
       - name: Check out source
@@ -40,8 +75,6 @@ jobs:
       - name: Remove machine-specific Gradle Java home
         run: sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
 
-      # Require all four secrets. A missing secret used to silently produce an
-      # unsigned APK; now the job fails instead.
       - name: Configure release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -66,10 +99,9 @@ jobs:
           signing.keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      # Keep the repository app sources unchanged. Patch only this CI checkout
-      # so the side-by-side pre-release APK has unique provider authorities,
-      # and restrict the build to arm64-v8a only.
-      - name: Isolate pre-release provider authorities and restrict ABI
+      # 只 patch 变体（预发布 applicationId 后缀 / provider authority 隔离），
+      # 不再在源码里写死 ABI —— ABI 通过 -PabiFilter 传进去。
+      - name: Add preRelease variant and isolate provider authorities
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -77,7 +109,6 @@ jobs:
           path = Path("app/build.gradle.kts")
           source = path.read_text()
 
-          # 1) Insert the preRelease build type.
           marker = "        }\n    }\n\n    packaging {"
           pre_release = (
               "        }\n"
@@ -93,62 +124,39 @@ jobs:
           if source.count(marker) != 1:
               raise SystemExit("Could not find the expected buildTypes insertion point")
           source = source.replace(marker, pre_release, 1)
-
-          # 2) Restrict ABIs to arm64-v8a inside defaultConfig.
-          if "abiFilters" not in source:
-              dc_start = source.find("defaultConfig {")
-              if dc_start == -1:
-                  raise SystemExit("defaultConfig block not found in app/build.gradle.kts")
-
-              depth = 0
-              insert_pos = -1
-              for i in range(dc_start, len(source)):
-                  ch = source[i]
-                  if ch == "{":
-                      depth += 1
-                  elif ch == "}":
-                      depth -= 1
-                      if depth == 0:
-                          insert_pos = i
-                          break
-              if insert_pos == -1:
-                  raise SystemExit("Could not locate end of defaultConfig block")
-
-              abi_snippet = (
-                  "\n        ndk {\n"
-                  "            abiFilters += listOf(\"arm64-v8a\")\n"
-                  "        }"
-              )
-              source = source[:insert_pos] + abi_snippet + source[insert_pos:]
-
           path.write_text(source)
           PY
           sed -i 's#android:authorities="com.techflyers.compose.file.explorer.provider"#android:authorities="${applicationId}.provider"#' app/src/main/AndroidManifest.xml
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${globalClass.packageName}.provider"#' app/src/main/java/com/techflyers/compose/file/explorer/screen/main/tab/files/holder/LocalFileHolder.kt
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${context.packageName}.provider"#g' app/src/main/java/com/techflyers/compose/file/explorer/screen/viewer/latex/LatexViewerActivity.kt
 
-      # The preRelease build type is minified and uses release signing, while
-      # its application ID suffix allows it to be installed beside production.
-      # ABI filtering is configured in the patched app/build.gradle.kts above.
-      - name: Build pre-release APK (arm64-v8a only)
-        run: ./gradlew --no-daemon --stacktrace assemblePreRelease
+      # 关键：只构建当前 matrix.abi 对应的产物
+      - name: Build APK for ${{ matrix.abi }}
+        run: |
+          BUILD_TYPE="${{ github.event.inputs.build_type }}"
+          TASK="assemble${BUILD_TYPE^}"   # preRelease → assemblePreRelease
+          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then
+            # universal = 不做 ndk 过滤，splits 产出 universalApk（混合架构）
+            ./gradlew --no-daemon --stacktrace "$TASK" -PabiFilter=all
+          else
+            ./gradlew --no-daemon --stacktrace "$TASK" -PabiFilter=${{ matrix.abi }}
+          fi
 
       - name: Show produced APK(s)
         run: |
-          find app/build/outputs/apk -maxdepth 3 -type f -name "*.apk" -print -exec ls -lh {} \;
+          find app/build/outputs/apk -maxdepth 4 -type f -name "*.apk" -print -exec ls -lh {} \;
 
-      # Fail the job if the APK is not signed by the expected certificate.
       - name: Verify APK signature
         run: |
-          APK=$(ls app/build/outputs/apk/preRelease/*.apk | head -n1)
+          APK=$(find app/build/outputs/apk -type f -name "*.apk" | head -n1)
           echo "APK: $APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
 
-      - name: Upload arm64-v8a APK
+      - name: Upload ${{ matrix.abi }} APK
         uses: actions/upload-artifact@v7
         with:
-          name: prism-arm64-v8a-pre-release
-          path: app/build/outputs/apk/preRelease/*.apk
+          name: prism-${{ matrix.abi }}-${{ github.event.inputs.build_type }}
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
       - name: Clean up signing material
