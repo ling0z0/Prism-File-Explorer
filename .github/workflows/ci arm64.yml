@@ -68,38 +68,81 @@ jobs:
           EOF
 
       # Keep the repository app sources unchanged. Patch only this CI checkout
-      # so the side-by-side pre-release APK has unique provider authorities.
-      - name: Isolate pre-release provider authorities
+      # so the side-by-side pre-release APK has unique provider authorities,
+      # and restrict the build to arm64-v8a only.
+      - name: Isolate pre-release provider authorities and restrict ABI
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           path = Path("app/build.gradle.kts")
           source = path.read_text()
+
+          # 1) Insert the preRelease build type.
           marker = "        }\n    }\n\n    packaging {"
-          pre_release = "        }\n        create(\"preRelease\") {\n            initWith(getByName(\"release\"))\n            applicationIdSuffix = \".prerelease\"\n            versionNameSuffix = \"-pre-release\"\n            matchingFallbacks += listOf(\"release\")\n        }\n    }\n\n    packaging {"
+          pre_release = (
+              "        }\n"
+              "        create(\"preRelease\") {\n"
+              "            initWith(getByName(\"release\"))\n"
+              "            applicationIdSuffix = \".prerelease\"\n"
+              "            versionNameSuffix = \"-pre-release\"\n"
+              "            matchingFallbacks += listOf(\"release\")\n"
+              "        }\n"
+              "    }\n\n"
+              "    packaging {"
+          )
           if source.count(marker) != 1:
               raise SystemExit("Could not find the expected buildTypes insertion point")
-          path.write_text(source.replace(marker, pre_release, 1))
+          source = source.replace(marker, pre_release, 1)
+
+          # 2) Restrict ABIs to arm64-v8a inside defaultConfig.
+          if "abiFilters" not in source:
+              dc_start = source.find("defaultConfig {")
+              if dc_start == -1:
+                  raise SystemExit("defaultConfig block not found in app/build.gradle.kts")
+
+              depth = 0
+              insert_pos = -1
+              for i in range(dc_start, len(source)):
+                  ch = source[i]
+                  if ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth == 0:
+                          insert_pos = i
+                          break
+              if insert_pos == -1:
+                  raise SystemExit("Could not locate end of defaultConfig block")
+
+              abi_snippet = (
+                  "\n        ndk {\n"
+                  "            abiFilters += listOf(\"arm64-v8a\")\n"
+                  "        }"
+              )
+              source = source[:insert_pos] + abi_snippet + source[insert_pos:]
+
+          path.write_text(source)
           PY
           sed -i 's#android:authorities="com.techflyers.compose.file.explorer.provider"#android:authorities="${applicationId}.provider"#' app/src/main/AndroidManifest.xml
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${globalClass.packageName}.provider"#' app/src/main/java/com/techflyers/compose/file/explorer/screen/main/tab/files/holder/LocalFileHolder.kt
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${context.packageName}.provider"#g' app/src/main/java/com/techflyers/compose/file/explorer/screen/viewer/latex/LatexViewerActivity.kt
 
-      # Build only arm64-v8a via AGP's injected ABI property.
       # The preRelease build type is minified and uses release signing, while
       # its application ID suffix allows it to be installed beside production.
+      # ABI filtering is configured in the patched app/build.gradle.kts above.
       - name: Build pre-release APK (arm64-v8a only)
-        run: ./gradlew --no-daemon --stacktrace assemblePreRelease -Pandroid.injected.build.abi=arm64-v8a
+        run: ./gradlew --no-daemon --stacktrace assemblePreRelease
 
       - name: Show produced APK(s)
-        run: ls -l app/build/outputs/apk/preRelease/
+        run: |
+          find app/build/outputs/apk -maxdepth 3 -type f -name "*.apk" -print -exec ls -lh {} \;
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
           name: prism-arm64-v8a-pre-release
-          path: app/build/outputs/apk/preRelease/app-arm64-v8a-preRelease.apk
+          path: app/build/outputs/apk/preRelease/*.apk
           if-no-files-found: error
 
       - name: Clean up signing material
