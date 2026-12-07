@@ -119,7 +119,7 @@ android {
     }
 }
 
-// ✅ 新增：替代原来的 kotlinOptions（必须放在 android { } 外层）
+// 新增：替代原来的 kotlinOptions（必须放在 android { } 外层）
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
