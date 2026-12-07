@@ -1,4 +1,4 @@
-name: CI armv8a
+name: armv8a CI
 
 on:
   workflow_dispatch:
@@ -59,6 +59,12 @@ jobs:
           [ "$missing" -eq 0 ] || exit 1
 
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/prism-release.jks"
+
+          # Drop any pre-existing signing.* lines so we do not append duplicates.
+          if [ -f local.properties ]; then
+            sed -i '/^signing\./d' local.properties
+          fi
+
           cat >> local.properties <<EOF
           signing.storeFilePath=$GITHUB_WORKSPACE/prism-release.jks
           signing.storePassword=$ANDROID_KEYSTORE_PASSWORD
@@ -128,47 +134,69 @@ jobs:
               Path("proot/build.gradle.kts")
           ]
           for sm_path in submodule_files:
+              if not sm_path.exists():
+                  print(f"skip missing submodule file: {sm_path}")
+                  continue
+
               sm_src = sm_path.read_text()
               if "abiFilters" in sm_src:
                   continue
-              android_start = sm_src.find("android {")
-              depth = 0
-              android_end = -1
-              for idx in range(android_start, len(sm_src)):
-                  c = sm_src[idx]
-                  if c == '{':
-                      depth +=1
-                  elif c == '}':
-                      depth -=1
-                      if depth == 0:
-                          android_end = idx
-                          break
-              if android_end == -1:
-                  raise SystemExit(f"Cannot find end of android block in {sm_path}")
 
-              cmake_abi_snippet = '''
-    externalNativeBuild {
-        cmake {
-            abiFilters += listOf("arm64-v8a")
-        }
-    }'''
-              sm_src = sm_src[:android_end] + cmake_abi_snippet + sm_src[android_end:]
+              android_start = sm_src.find("android {")
+              if android_start == -1:
+                  print(f"skip {sm_path}: no android block")
+                  continue
+
+              # Prefer appending abiFilters inside an existing cmake { } block.
+              if "cmake {" in sm_src:
+                  sm_src = sm_src.replace(
+                      "cmake {",
+                      'cmake {\n            abiFilters += listOf("arm64-v8a")',
+                      1,
+                  )
+              else:
+                  # Fall back to inserting an externalNativeBuild block at the
+                  # end of the android { } block.
+                  depth = 0
+                  android_end = -1
+                  for idx in range(android_start, len(sm_src)):
+                      c = sm_src[idx]
+                      if c == '{':
+                          depth += 1
+                      elif c == '}':
+                          depth -= 1
+                          if depth == 0:
+                              android_end = idx
+                              break
+                  if android_end == -1:
+                      print(f"skip {sm_path}: cannot find end of android block")
+                      continue
+
+                  cmake_abi_snippet = (
+                      '\n    externalNativeBuild {\n'
+                      '        cmake {\n'
+                      '            abiFilters += listOf("arm64-v8a")\n'
+                      '        }\n'
+                      '    }'
+                  )
+                  sm_src = sm_src[:android_end] + cmake_abi_snippet + sm_src[android_end:]
+
               sm_path.write_text(sm_src)
           EOF
 
-      - name: Isolate pre‑release provider authorities and restrict ABI
+      - name: Isolate pre-release provider authorities and restrict ABI
         run: |
           python3 patch_abi.py
           sed -i 's#android:authorities="com.techflyers.compose.file.explorer.provider"#android:authorities="${applicationId}.provider"#' app/src/main/AndroidManifest.xml
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${globalClass.packageName}.provider"#' app/src/main/java/com/techflyers/compose/file/explorer/screen/main/tab/files/holder/LocalFileHolder.kt
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${context.packageName}.provider"#g' app/src/main/java/com/techflyers/compose/file/explorer/screen/viewer/latex/LatexViewerActivity.kt
 
-      - name: Build pre‑release APK (arm64‑v8a only)
+      - name: Build pre-release APK (arm64-v8a only)
         run: ./gradlew --no-daemon --stacktrace assemblePreRelease
 
-      # Debug: list compiled native so files
+      # Debug: list compiled native so files (scoped to app intermediates)
       - name: Debug list compiled *.so
-        run: find . -name "*.so" | sort
+        run: find app/build/intermediates -name "*.so" -print 2>/dev/null | sort || true
 
       - name: Show produced APK(s)
         run: |
@@ -180,12 +208,12 @@ jobs:
           echo "APK: $APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
 
-      - name: Upload arm64‑v8a APK
+      - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
-          name: prism‑arm64‑v8a‑pre‑release
+          name: prism-arm64-v8a-pre-release
           path: app/build/outputs/apk/preRelease/*.apk
-          if‑no‑files‑found: error
+          if-no-files-found: error
 
       - name: Clean up signing material & temp script
         if: ${{ always() }}
