@@ -96,12 +96,6 @@ android {
     baselineProfile {
         dexLayoutOptimization = true
     }
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-            apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)
-    }
-}
 
     // [CI] 仅在未通过 -PabiFilter 指定具体 ABI 时启用 splits。
     // 传了具体 ABI 时由 defaultConfig 的 ndk.abiFilters 过滤，这里必须关闭，
