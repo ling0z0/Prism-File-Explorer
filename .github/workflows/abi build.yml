@@ -84,6 +84,13 @@ jobs:
 
       - name: Remove machine-specific Gradle Java home
         run: sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+        
+      - name: Verify build.gradle.kts has abiFilter support
+        run: |
+         grep -n "abiFilter" app/build.gradle.kts || {
+         echo "::error::app/build.gradle.kts does not contain abiFilter logic. Did you push the updated file?"
+         exit 1
+         }
 
       - name: Configure release signing
         env:
