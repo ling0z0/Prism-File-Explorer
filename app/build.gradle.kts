@@ -19,6 +19,11 @@ android {
         targetSdk = 36
         versionCode = 18
         versionName = "2.6"
+        val abiFilter = (findProperty("abiFilter") as String?)?.trim().orEmpty()
+        if (abiFilter.isNotEmpty() && !abiFilter.equals("all", ignoreCase = true)) {
+            ndk {
+            abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        }
     }
 
     dependenciesInfo {
