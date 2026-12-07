@@ -1,10 +1,10 @@
-name: arm64-v8a Build
+name: ABI Build
 
 on:
   workflow_dispatch:
     inputs:
       abis:
-        description: "要构建的 ABI，逗号分隔；all = 全部（ABI: armeabi-v7a / arm64-v8a / x86 / x86_64 / universal）"
+        description: "要构建的 ABI，逗号分隔；all = 全部（4 单架构 + universal）"
         required: false
         default: "arm64-v8a"
       build_type:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 把用户输入的 abis 拆成 matrix 列表
+  # 把用户输入的 abis 拆成 matrix 列表（纯 Bash，无 Python 依赖）
   plan:
     runs-on: ubuntu-24.04
     outputs:
@@ -32,13 +32,23 @@ jobs:
           if [ -z "$INPUT" ] || [ "$INPUT" = "all" ]; then
             echo 'abis=["armeabi-v7a","arm64-v8a","x86","x86_64","universal"]' >> "$GITHUB_OUTPUT"
           else
-            # 逗号分隔 → JSON 数组
-            JSON=$(python3 -c "import os,sys,json; print(json.dumps([x.strip() for x in os.environ['INPUT'].split(',') if x.strip()]))" 2>/dev/null)
+            JSON=""
+            IFS=',' read -ra ABIS <<< "$INPUT"
+            for abi in "${ABIS[@]}"; do
+              abi=$(echo "$abi" | xargs)  # trim 前后空格
+              if [ -n "$abi" ]; then
+                if [ -n "$JSON" ]; then
+                  JSON="$JSON,\"$abi\""
+                else
+                  JSON="\"$abi\""
+                fi
+              fi
+            done
             if [ -z "$JSON" ]; then
-              JSON=$(printf '%s' "$INPUT" | tr ',' '\n' | sed 's/.*/"&"/' | paste -sd, -)
-              JSON="[$JSON]"
+              echo "::error::No valid ABI parsed from input '$INPUT'"
+              exit 1
             fi
-            echo "abis=$JSON" >> "$GITHUB_OUTPUT"
+            echo "abis=[$JSON]" >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -100,7 +110,7 @@ jobs:
           EOF
 
       # 只 patch 变体（预发布 applicationId 后缀 / provider authority 隔离），
-      # 不再在源码里写死 ABI —— ABI 通过 -PabiFilter 传进去。
+      # ABI 不再写死在源码里，而是通过 -PabiFilter 传给 Gradle。
       - name: Add preRelease variant and isolate provider authorities
         run: |
           python3 - <<'PY'
