@@ -93,6 +93,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+        apiVersion = "1.9"
+    }
+
     baselineProfile {
         dexLayoutOptimization = true
     }
