@@ -40,25 +40,24 @@ jobs:
       - name: Remove machine-specific Gradle Java home
         run: sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
 
-      - name: Check for release signing key
-        id: release-signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          fi
-
+      # Require all four secrets. A missing secret used to silently produce an
+      # unsigned APK; now the job fails instead.
       - name: Configure release signing
-        if: ${{ steps.release-signing.outputs.configured == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          missing=0
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v is not set"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/prism-release.jks"
           cat >> local.properties <<EOF
           signing.storeFilePath=$GITHUB_WORKSPACE/prism-release.jks
@@ -137,6 +136,13 @@ jobs:
       - name: Show produced APK(s)
         run: |
           find app/build/outputs/apk -maxdepth 3 -type f -name "*.apk" -print -exec ls -lh {} \;
+
+      # Fail the job if the APK is not signed by the expected certificate.
+      - name: Verify APK signature
+        run: |
+          APK=$(ls app/build/outputs/apk/preRelease/*.apk | head -n1)
+          echo "APK: $APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
