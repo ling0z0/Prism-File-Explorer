@@ -1,0 +1,196 @@
+name: arm64 CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build pre-release APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: >-
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;28.2.13676358
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x ./gradlew
+
+      - name: Remove machine-specific Gradle Java home
+        run: sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+
+      # Require all four secrets. A missing secret used to silently produce an
+      # unsigned APK; now the job fails instead.
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v is not set"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/prism-release.jks"
+          cat >> local.properties <<EOF
+          signing.storeFilePath=$GITHUB_WORKSPACE/prism-release.jks
+          signing.storePassword=$ANDROID_KEYSTORE_PASSWORD
+          signing.keyAlias=$ANDROID_KEY_ALIAS
+          signing.keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      # Keep the repository app sources unchanged. Patch only this CI checkout
+      # so the side-by-side pre-release APK has unique provider authorities,
+      # and restrict the build to arm64-v8a only (app + link2symlink + proot submodules).
+      - name: Isolate pre-release provider authorities and restrict ABI
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # ---------------------- patch app module ----------------------
+          path = Path("app/build.gradle.kts")
+          source = path.read_text()
+
+          # 1) Insert the preRelease build type.
+          marker = "        }\n    }\n\n    packaging {"
+          pre_release = (
+              "        }\n"
+              "        create(\"preRelease\") {\n"
+              "            initWith(getByName(\"release\"))\n"
+              "            applicationIdSuffix = \".prerelease\"\n"
+              "            versionNameSuffix = \"-pre-release\"\n"
+              "            matchingFallbacks += listOf(\"release\")\n"
+              "        }\n"
+              "    }\n\n"
+              "    packaging {"
+          )
+          if source.count(marker) != 1:
+              raise SystemExit("Could not find the expected buildTypes insertion point")
+          source = source.replace(marker, pre_release, 1)
+
+          # 2) Restrict ABIs to arm64-v8a inside app defaultConfig.
+          if "abiFilters" not in source:
+              dc_start = source.find("defaultConfig {")
+              if dc_start == -1:
+                  raise SystemExit("defaultConfig block not found in app/build.gradle.kts")
+
+              depth = 0
+              insert_pos = -1
+              for i in range(dc_start, len(source)):
+                  ch = source[i]
+                  if ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth == 0:
+                          insert_pos = i
+                          break
+              if insert_pos == -1:
+                  raise SystemExit("Could not locate end of app defaultConfig block")
+
+              abi_snippet = (
+                  "\n        ndk {\n"
+                  "            abiFilters += listOf(\"arm64-v8a\")\n"
+                  "        }"
+              )
+              source = source[:insert_pos] + abi_snippet + source[insert_pos:]
+
+          path.write_text(source)
+
+          # ---------------------- patch submodules: link2symlink & proot ----------------------
+          submodule_files = [
+              Path("link2symlink/build.gradle.kts"),
+              Path("proot/build.gradle.kts")
+          ]
+          for sm_path in submodule_files:
+              sm_src = sm_path.read_text()
+              # 如果已经存在abiFilters就跳过，避免重复插入
+              if "abiFilters" in sm_src:
+                  continue
+              # 在 android {} 块内，追加 externalNativeBuild -> cmake abiFilters
+              android_start = sm_src.find("android {")
+              depth = 0
+              android_end = -1
+              for idx in range(android_start, len(sm_src)):
+                  c = sm_src[idx]
+                  if c == '{':
+                      depth +=1
+                  elif c == '}':
+                      depth -=1
+                      if depth == 0:
+                          android_end = idx
+                          break
+              if android_end == -1:
+                  raise SystemExit(f"Cannot find end of android block in {sm_path}")
+
+              cmake_abi_snippet = '''
+    externalNativeBuild {
+        cmake {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }'''
+              sm_src = sm_src[:android_end] + cmake_abi_snippet + sm_src[android_end:]
+              sm_path.write_text(sm_src)
+
+          PY
+          sed -i 's#android:authorities="com.techflyers.compose.file.explorer.provider"#android:authorities="${applicationId}.provider"#' app/src/main/AndroidManifest.xml
+          sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${globalClass.packageName}.provider"#' app/src/main/java/com/techflyers/compose/file/explorer/screen/main/tab/files/holder/LocalFileHolder.kt
+          sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${context.packageName}.provider"#g' app/src/main/java/com/techflyers/compose/file/explorer/screen/viewer/latex/LatexViewerActivity.kt
+
+      # The preRelease build type is minified and uses release signing, while
+      # its application ID suffix allows it to be installed beside production.
+      - name: Build pre-release APK (arm64-v8a only)
+        run: ./gradlew --no-daemon --stacktrace assemblePreRelease
+
+      # Debug: print compiled native so files, verify only arm64‑v8a exists
+      - name: Debug list compiled *.so
+        run: find . -name "*.so" | sort
+
+      - name: Show produced APK(s)
+        run: |
+          find app/build/outputs/apk -maxdepth 3 -type f -name "*.apk" -print -exec ls -lh {} \;
+
+      # Fail the job if the APK is not signed by the expected certificate.
+      - name: Verify APK signature
+        run: |
+          APK=$(ls app/build/outputs/apk/preRelease/*.apk | head -n1)
+          echo "APK: $APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: prism-arm64-v8a-pre-release
+          path: app/build/outputs/apk/preRelease/*.apk
+          if-no-files-found: error
+
+      - name: Clean up signing material
+        if: ${{ always() }}
+        run: rm -f local.properties prism-release.jks
