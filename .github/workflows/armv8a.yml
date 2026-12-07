@@ -1,4 +1,4 @@
-name: arm64 CI
+name: CI armv8a
 
 on:
   workflow_dispatch:
@@ -66,12 +66,10 @@ jobs:
           signing.keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      # Keep the repository app sources unchanged. Patch only this CI checkout
-      # so the side-by-side pre-release APK has unique provider authorities,
-      # and restrict the build to arm64-v8a only (app + link2symlink + proot submodules).
-      - name: Isolate pre-release provider authorities and restrict ABI
+      # Write python patch script to temp file, avoid YAML heredoc conflict
+      - name: Generate patch script
         run: |
-          python3 - <<'PY'
+          cat > patch_abi.py <<'EOF'
           from pathlib import Path
 
           # ---------------------- patch app module ----------------------
@@ -131,10 +129,8 @@ jobs:
           ]
           for sm_path in submodule_files:
               sm_src = sm_path.read_text()
-              # 如果已经存在abiFilters就跳过，避免重复插入
               if "abiFilters" in sm_src:
                   continue
-              # 在 android {} 块内，追加 externalNativeBuild -> cmake abiFilters
               android_start = sm_src.find("android {")
               depth = 0
               android_end = -1
@@ -158,18 +154,19 @@ jobs:
     }'''
               sm_src = sm_src[:android_end] + cmake_abi_snippet + sm_src[android_end:]
               sm_path.write_text(sm_src)
+          EOF
 
-          PY
+      - name: Isolate pre‑release provider authorities and restrict ABI
+        run: |
+          python3 patch_abi.py
           sed -i 's#android:authorities="com.techflyers.compose.file.explorer.provider"#android:authorities="${applicationId}.provider"#' app/src/main/AndroidManifest.xml
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${globalClass.packageName}.provider"#' app/src/main/java/com/techflyers/compose/file/explorer/screen/main/tab/files/holder/LocalFileHolder.kt
           sed -i 's#"com.techflyers.compose.file.explorer.provider"#"${context.packageName}.provider"#g' app/src/main/java/com/techflyers/compose/file/explorer/screen/viewer/latex/LatexViewerActivity.kt
 
-      # The preRelease build type is minified and uses release signing, while
-      # its application ID suffix allows it to be installed beside production.
-      - name: Build pre-release APK (arm64-v8a only)
+      - name: Build pre‑release APK (arm64‑v8a only)
         run: ./gradlew --no-daemon --stacktrace assemblePreRelease
 
-      # Debug: print compiled native so files, verify only arm64‑v8a exists
+      # Debug: list compiled native so files
       - name: Debug list compiled *.so
         run: find . -name "*.so" | sort
 
@@ -177,20 +174,19 @@ jobs:
         run: |
           find app/build/outputs/apk -maxdepth 3 -type f -name "*.apk" -print -exec ls -lh {} \;
 
-      # Fail the job if the APK is not signed by the expected certificate.
       - name: Verify APK signature
         run: |
           APK=$(ls app/build/outputs/apk/preRelease/*.apk | head -n1)
           echo "APK: $APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
 
-      - name: Upload arm64-v8a APK
+      - name: Upload arm64‑v8a APK
         uses: actions/upload-artifact@v7
         with:
-          name: prism-arm64-v8a-pre-release
+          name: prism‑arm64‑v8a‑pre‑release
           path: app/build/outputs/apk/preRelease/*.apk
-          if-no-files-found: error
+          if‑no‑files‑found: error
 
-      - name: Clean up signing material
+      - name: Clean up signing material & temp script
         if: ${{ always() }}
-        run: rm -f local.properties prism-release.jks
+        run: rm -f local.properties prism-release.jks patch_abi.py
