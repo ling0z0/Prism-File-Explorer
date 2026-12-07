@@ -19,10 +19,15 @@ android {
         targetSdk = 36
         versionCode = 18
         versionName = "2.6"
+
+        // [CI] 通过 -PabiFilter=<abi[,abi...]> 或 -PabiFilter=all 控制 ABI。
+        //  - 传具体 ABI：只产出该架构 APK（关闭 splits，用 ndk.abiFilters 过滤）
+        //  - 不传 / 传 all：交给下方 splits 处理（4 个单架构 + universal 混合包）
         val abiFilter = (findProperty("abiFilter") as String?)?.trim().orEmpty()
         if (abiFilter.isNotEmpty() && !abiFilter.equals("all", ignoreCase = true)) {
             ndk {
-            abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                abiFilters += abiFilter.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            }
         }
     }
 
@@ -100,9 +105,14 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 
+    // [CI] 仅在未通过 -PabiFilter 指定具体 ABI 时启用 splits。
+    // 传了具体 ABI 时由 defaultConfig 的 ndk.abiFilters 过滤，这里必须关闭，
+    // 否则 Gradle 会同时按 splits 拆分并产出 universal，导致产物不符合预期。
     splits {
         abi {
-            isEnable = true
+            val abiFilter = (findProperty("abiFilter") as String?)?.trim().orEmpty()
+            val useSplits = abiFilter.isEmpty() || abiFilter.equals("all", ignoreCase = true)
+            isEnable = useSplits
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = true
