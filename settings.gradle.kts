@@ -24,8 +24,13 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "File Explorer"
+
+val baselineProfileDir = file("baselineprofile")
+if (!baselineProfileDir.exists()) {
+    baselineProfileDir.mkdirs()
+}
 include(":baselineprofile")
-project(":baselineprofile").projectDir.mkdirs()
+
 include(":app")
 include(":terminal-emulator")
 include(":terminal-view")
