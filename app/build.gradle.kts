@@ -119,6 +119,14 @@ android {
     }
 }
 
+// ✅ 新增：替代原来的 kotlinOptions（必须放在 android { } 外层）
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        apiVersion.set(KotlinVersion.KOTLIN_1_9)
+    }
+}
+
 dependencies {
     "baselineProfile"(project(":baselineprofile"))
     implementation(libs.androidx.profileinstaller)
