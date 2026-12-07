@@ -30,4 +30,3 @@ include(":terminal-emulator")
 include(":terminal-view")
 include(":proot")
 include(":link2symlink")
-
