@@ -90,7 +90,7 @@ storage = { group = "com.anggrayudi", name = "storage", version.ref = "storage" 
 cascade-compose = { group = "me.saket.cascade", name = "cascade-compose", version.ref = "cascade_compose" }
 compose-swipebox = { group = "io.github.kevinnzou", name = "compose-swipebox", version.ref = "compose_swipebox" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle_runtime_ktx" }
-coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose-android", version.ref = "coilCompose"}
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coilCompose"}
 zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
 zoomable = { module = "net.engawapg.lib:zoomable", version.ref = "zoomable" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junit" }
