@@ -1,38 +1,6 @@
 name: Android CI
 
 on:
-  push:
-    branches: ["master"]
-    paths:
-      - ".github/workflows/android.yml"
-      - "app/**"
-      - "baselineProfile/**"
-      - "gradle/**"
-      - "**/*.gradle.kts"
-      - "gradle.properties"
-      - "gradlew"
-      - "gradlew.bat"
-      - "settings.gradle.kts"
-      - "proot/**"
-      - "link2symlink/**"
-      - "terminal-emulator/**"
-      - "terminal-view/**"
-  pull_request:
-    branches: ["master"]
-    paths:
-      - ".github/workflows/android.yml"
-      - "app/**"
-      - "baselineProfile/**"
-      - "gradle/**"
-      - "**/*.gradle.kts"
-      - "gradle.properties"
-      - "gradlew"
-      - "gradlew.bat"
-      - "settings.gradle.kts"
-      - "proot/**"
-      - "link2symlink/**"
-      - "terminal-emulator/**"
-      - "terminal-view/**"
   workflow_dispatch:
 
 permissions:
