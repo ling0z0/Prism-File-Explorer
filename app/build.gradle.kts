@@ -83,6 +83,7 @@ android {
         resources {
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
+        jniLibs.useLegacyPackaging = true
     }
 
     compileOptions {
@@ -99,10 +100,6 @@ android {
 
     baselineProfile {
         dexLayoutOptimization = true
-    }
-
-    packaging {
-        jniLibs.useLegacyPackaging = true
     }
 
     // [CI] 仅在未通过 -PabiFilter 指定具体 ABI 时启用 splits。
