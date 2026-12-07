@@ -1,0 +1,40 @@
+<resources>
+    <string name="permissionGranted">已授予权限</string>
+    <string name="permission_denied_message2">权限被拒绝。没有这些权限，应用可能无法正常工作。请重试。</string>
+
+    <string name="sys_button_cancel">取消</string>
+    <string name="sys_button_ok">确定</string>
+    <string name="sys_menu_settings">设置</string>
+    <string name="sys_name">全能文档查看器</string>
+    <string name="sys_share_title">正在发送邮件…</string>
+
+    <string name="dialog_ascending">升序</string>
+    <string name="dialog_descending">降序</string>
+    <string name="dialog_create_folder_error">创建文件夹失败</string>
+    <string name="dialog_file_name">文件名</string>
+    <string name="dialog_file_rename_error">重命名文件失败</string>
+    <string name="dialog_folder_name">文件夹名称</string>
+    <string name="dialog_name_error">%s 已存在。</string>
+    <string name="pg_toolsbar_note">备注</string>
+
+
+    <string name="app_folder_name">/AllDocumentReader/data</string>
+    <string name="shareUsing">分享方式</string>
+
+
+    <string name="loadingFiles">正在加载文件…</string>
+    <string name="pdfFileCreatedSuccessfully">PDF 文件创建成功</string>
+    <string name="saveAsPDF">另存为 PDF</string>
+
+
+    <string name="cannot_open_document">无法打开文档</string>
+    <string name="cannot_open_document_Reason">无法打开文档：%1$s</string>
+    <string name="enter_password">输入密码</string>
+    <string name="no_further_occurrences_found">未找到更多匹配项</string>
+    <string name="not_supported">不支持</string>
+    <string name="okay">好的</string>
+    <string name="searching_">正在搜索&#x2026;</string>
+    <string name="text_not_found">未找到文本</string>
+
+
+</resources>
