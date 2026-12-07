@@ -145,7 +145,7 @@ jobs:
         run: |
           BUILD_TYPE="${{ github.event.inputs.build_type }}"
           TASK="assemble${BUILD_TYPE^}"   # preRelease → assemblePreRelease
-          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then
+          if [ "${{ matrix.abi }}" = "universal" ]; then
             # universal = 不做 ndk 过滤，splits 产出 universalApk（混合架构）
             ./gradlew --no-daemon --stacktrace "$TASK" -PabiFilter=all
           else
