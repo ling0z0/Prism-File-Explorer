@@ -177,7 +177,6 @@ dependencies {
     implementation(libs.zoomable.image.coil3)
     implementation(libs.okio)
     implementation("androidx.exifinterface:exifinterface:1.4.2")
-}
 
     implementation(libs.accompanist.systemuicontroller)
     implementation(libs.cascade.compose)
