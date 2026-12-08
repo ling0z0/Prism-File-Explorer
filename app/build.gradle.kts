@@ -214,7 +214,7 @@ dependencies {
 
     // Jetpack PDF viewer — native text selection + native Find-in-document
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
-    implementation("androidx.fragment:fragment-compose:1.9.1")
+    implementation("androidx.fragment:fragment-compose:1.8.9")
 
     implementation(libs.sshj)
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
