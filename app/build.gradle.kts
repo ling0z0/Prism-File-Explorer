@@ -1,4 +1,6 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.android.application)
@@ -20,9 +22,6 @@ android {
         versionCode = 18
         versionName = "2.6"
 
-        // [CI] 通过 -PabiFilter=<abi[,abi...]> 或 -PabiFilter=all 控制 ABI。
-        //  - 传具体 ABI：只产出该架构 APK（关闭 splits，用 ndk.abiFilters 过滤）
-        //  - 不传 / 传 all：交给下方 splits 处理（4 个单架构 + universal 混合包）
         val abiFilter = (findProperty("abiFilter") as String?)?.trim().orEmpty()
         if (abiFilter.isNotEmpty() && !abiFilter.equals("all", ignoreCase = true)) {
             ndk {
@@ -88,23 +87,14 @@ android {
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_21.toString()
-        apiVersion = "1.9"
     }
 
     baselineProfile {
         dexLayoutOptimization = true
     }
 
-    // [CI] 仅在未通过 -PabiFilter 指定具体 ABI 时启用 splits。
-    // 传了具体 ABI 时由 defaultConfig 的 ndk.abiFilters 过滤，这里必须关闭，
-    // 否则 Gradle 会同时按 splits 拆分并产出 universal，导致产物不符合预期。
     splits {
         abi {
             val abiFilter = (findProperty("abiFilter") as String?)?.trim().orEmpty()
@@ -122,21 +112,29 @@ android {
     }
 }
 
+// 改动 1：apiVersion 改为 KOTLIN_2_2（Kotlin 2.4 支持的最低值）
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
+    }
+}
+
 dependencies {
     "baselineProfile"(project(":baselineprofile"))
     implementation(libs.androidx.profileinstaller)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
-    // Terminal Emulator
+    // 改动 2：新增 JDT 注解依赖，解决 @Nullable 不可访问
+    compileOnly("org.eclipse.jdt:org.eclipse.jdt.annotation:2.2.600")
+
     implementation(project(":terminal-emulator"))
     implementation(project(":terminal-view"))
     implementation(project(":proot"))
     implementation(project(":link2symlink"))
 
-    // Local/File-based dependencies
     implementation(files("libs/APKEditor.jar"))
 
-    // AndroidX - Core & Lifecycle
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
@@ -144,14 +142,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.material)
 
-    // Jetpack Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.icons.extended)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.ui.tooling.preview.android)
 
-    // Other Jetpack & Android Libraries
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.media3.exoplayer)
@@ -160,12 +156,10 @@ dependencies {
     implementation(libs.nextlib.media3ext)
     implementation(libs.androidx.palette.ktx)
 
-    // Sora Code Editor
     implementation(libs.sora.editor)
     implementation(libs.sora.editor.language.java)
     implementation(libs.sora.editor.language.textmate)
 
-    // Image Loading - Coil
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation(libs.coil.svg)
@@ -173,7 +167,6 @@ dependencies {
     implementation(libs.zoomable.image.coil3)
     implementation(libs.okio)
 
-    // Third-Party UI/Compose Utilities
     implementation(libs.accompanist.systemuicontroller)
     implementation(libs.cascade.compose)
     implementation(libs.compose.swipebox)
@@ -181,7 +174,6 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.zoomable)
 
-    // Third-Party General Utilities
     implementation(libs.apksig)
     implementation(libs.commons.net)
     implementation(libs.gson)
@@ -191,11 +183,9 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.rtfparserkit)
 
-    // Apache POI for legacy .doc / .xls / .ppt fallback conversion
     implementation("org.apache.poi:poi:3.17")
     implementation("org.apache.poi:poi-scratchpad:3.17")
 
-    // Markdown Rendering
     implementation(libs.markwon.core)
     implementation(libs.markwon.tables)
     implementation(libs.markwon.latex)
@@ -204,16 +194,10 @@ dependencies {
     implementation(libs.markwon.image)
     implementation(libs.markwon.html)
 
-    // Networking (Convertio API)
     implementation(libs.okhttp)
-
-    // ONNX Runtime (FileAI Semantic Search)
     implementation(libs.onnxruntime.android)
 
-    // PDF Text Extraction & Decryption (kept for password handling + reflow)
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-
-    // Jetpack PDF viewer — native text selection + native Find-in-document
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
     implementation("androidx.fragment:fragment-compose:1.8.5")
 
@@ -221,19 +205,14 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
 
-    // SMB / CIFS support (discovery & client)
     implementation(libs.jcifs.ng) {
         exclude(group = "org.bouncycastle", module = "bcprov-jdk18on")
         exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
     }
 
-    // QR Code Generation (offline)
     implementation("com.google.zxing:core:3.5.3")
-
-    // Google ML Kit — on-device OCR for images and scanned PDFs
     implementation(libs.mlkit.text.recognition)
 
-    // Shizuku (privileged file access)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
