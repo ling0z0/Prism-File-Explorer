@@ -194,8 +194,8 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.rtfparserkit)
 
-    implementation("org.apache.poi:poi:6.0.0")
-    implementation("org.apache.poi:poi-scratchpad:6.0.0")
+    implementation("org.apache.poi:poi:3.17")
+    implementation("org.apache.poi:poi-scratchpad:3.17")
 
     implementation(libs.markwon.core)
     implementation(libs.markwon.tables)
