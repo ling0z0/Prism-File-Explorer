@@ -214,11 +214,11 @@ dependencies {
 
     // Jetpack PDF viewer — native text selection + native Find-in-document
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
-    implementation("androidx.fragment:fragment-compose:1.8.5")
+    implementation("androidx.fragment:fragment-compose:1.9.1")
 
     implementation(libs.sshj)
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
 
     // SMB / CIFS support (discovery & client)
     implementation(libs.jcifs.ng) {
@@ -227,7 +227,7 @@ dependencies {
     }
 
     // QR Code Generation (offline)
-    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.5.4")
 
     // Google ML Kit — on-device OCR for images and scanned PDFs
     implementation(libs.mlkit.text.recognition)
