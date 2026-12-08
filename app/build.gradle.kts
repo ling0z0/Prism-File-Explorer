@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.jetbrains.kotlin.android)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.baselineprofile)
 }
@@ -164,7 +165,7 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.ui.compose)
     implementation(libs.nextlib.media3ext)
-    implementation(libs.androidx.palette.ktx)
+    implementation(libs.androidx.palette)
 
     implementation(libs.sora.editor)
     implementation(libs.sora.editor.language.java)
