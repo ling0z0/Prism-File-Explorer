@@ -95,6 +95,7 @@ android {
 
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_21.toString()
+        apiVersion = "1.9"
     }
 
     baselineProfile {
