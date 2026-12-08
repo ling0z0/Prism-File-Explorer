@@ -208,7 +208,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.onnxruntime.android)
 
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation(libs.pdfbox)
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
     implementation("androidx.fragment:fragment-compose:1.9.1")
 
