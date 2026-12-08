@@ -210,7 +210,7 @@ dependencies {
     implementation(libs.onnxruntime.android)
 
     // PDF Text Extraction & Decryption (kept for password handling + reflow)
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("libs.pdfbox")
 
     // Jetpack PDF viewer — native text selection + native Find-in-document
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
