@@ -32,7 +32,6 @@ benchmarkMacroJunit4 = "1.4.0"
 baselineprofile = "1.4.0"
 profileinstaller = "1.4.1"
 reorderable = "2.5.1"
-uiToolingPreviewAndroid = "1.9.0"
 zoomableImageCoil3 = "0.16.0"
 markwon = "4.6.2"
 okhttp = "5.4.0"
@@ -99,7 +98,7 @@ androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomato
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacroJunit4" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
-androidx-ui-tooling-preview-android = { group = "androidx.compose.ui", name = "ui-tooling-preview", version.ref = "uiToolingPreviewAndroid" }
+androidx-ui-tooling-preview-android = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 zoomable-image-coil3 = { module = "me.saket.telephoto:zoomable-image-coil3", version.ref = "zoomableImageCoil3" }
 sshj = { module = "com.hierynomus:sshj", version.ref = "sshj" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text-recognition" }
