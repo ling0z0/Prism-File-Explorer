@@ -1,6 +1,5 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,14 +10,20 @@ plugins {
 
 android {
     namespace = "com.techflyers.compose.file.explorer"
-    compileSdk = 36
-    compileSdkExtension = 19
+
+    // AGP 9 新语法：compileSdk 37.1，配合 Compose BOM 2026.11.01
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+    // compileSdkExtension 在 AGP 9 中已移除，无需再设置
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.techflyers.compose.file.explorer"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 36 // 暂不升级 targetSdk，稳定优先
         versionCode = 18
         versionName = "2.6"
 
@@ -80,7 +85,15 @@ android {
 
     packaging {
         resources {
-            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += listOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/INDEX.LIST",
+                "META-INF/*.kotlin_module",
+                "META-INF/versions/**/module-info.class",
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            )
         }
         jniLibs.useLegacyPackaging = true
     }
@@ -101,7 +114,7 @@ android {
             val useSplits = abiFilter.isEmpty() || abiFilter.equals("all", ignoreCase = true)
             isEnable = useSplits
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -112,11 +125,10 @@ android {
     }
 }
 
-// 改动 1：apiVersion 改为 KOTLIN_2_2（Kotlin 2.4 支持的最低值）
+// Kotlin 2.4.21：仅设定 jvmTarget，不锁定 apiVersion（默认跟随 2.4）
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
-        apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
 }
 
@@ -125,7 +137,6 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
-    // 改动 2：新增 JDT 注解依赖，解决 @Nullable 不可访问
     compileOnly("org.eclipse.jdt:org.eclipse.jdt.annotation:2.2.600")
 
     implementation(project(":terminal-emulator"))
@@ -183,8 +194,8 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.rtfparserkit)
 
-    implementation("org.apache.poi:poi:3.17")
-    implementation("org.apache.poi:poi-scratchpad:3.17")
+    implementation("org.apache.poi:poi:6.0.0")
+    implementation("org.apache.poi:poi-scratchpad:6.0.0")
 
     implementation(libs.markwon.core)
     implementation(libs.markwon.tables)
@@ -199,18 +210,18 @@ dependencies {
 
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
-    implementation("androidx.fragment:fragment-compose:1.8.5")
+    implementation("androidx.fragment:fragment-compose:1.9.1")
 
     implementation(libs.sshj)
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
 
     implementation(libs.jcifs.ng) {
         exclude(group = "org.bouncycastle", module = "bcprov-jdk18on")
         exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
     }
 
-    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.5.4")
     implementation(libs.mlkit.text.recognition)
 
     implementation("dev.rikka.shizuku:api:13.1.5")
