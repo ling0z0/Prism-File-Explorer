@@ -124,12 +124,6 @@ android {
     }
 }
 
-// Kotlin 2.4.21：仅设定 jvmTarget，不锁定 apiVersion（默认跟随 2.4）
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
-    }
-}
 
 dependencies {
     "baselineProfile"(project(":baselineprofile"))
