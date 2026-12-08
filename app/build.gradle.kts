@@ -81,8 +81,13 @@ android {
 
     packaging {
         resources {
-            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
-        }
+            excludes += listOf(
+            "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+            // BouncyCastle 的 bcprov / bcpkix / bcutil 三个 jar 都带 LICENSE.md，显式排除避免合并冲突
+            "META-INF/LICENSE.md",
+            "META-INF/LICENSE-notice.md"
+        )
+    }
         jniLibs.useLegacyPackaging = true
     }
 
