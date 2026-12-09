@@ -1,10 +1,10 @@
-name: ABI Build
+name: ci ABI
 
 on:
   workflow_dispatch:
     inputs:
       abis:
-        description: "要构建的 ABI，逗号分隔；all = 全部（ABI: armeabi-v7a / arm64-v8a / x86 / x86_64 / universal）"
+        description: "要构建的 ABI，逗号分隔；all = 全部（ABI: armeabi-v7a,arm64-v8a,x86,x86_64,universal）"
         required: false
         default: "arm64-v8a"
       build_type:
