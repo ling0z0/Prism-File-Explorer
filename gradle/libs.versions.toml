@@ -54,7 +54,7 @@ androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", versi
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3Exoplayer" }
 androidx-media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3Exoplayer" }
 nextlib-media3ext = { module = "io.github.anilbeesetti:nextlib-media3ext", version = "1.8.0-0.9.0" }
-androidx-palette = { module = "androidx.palette:palette", version.ref = "paletteKtx" }
+androidx-palette-ktx = { module = "androidx.palette:palette", version.ref = "paletteKtx" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coilCompose" }
 coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coilCompose" }
