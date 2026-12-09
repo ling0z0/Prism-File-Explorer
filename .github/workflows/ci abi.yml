@@ -1,4 +1,4 @@
-name: ABI Build
+name: ci ABI
 
 on:
   workflow_dispatch:
