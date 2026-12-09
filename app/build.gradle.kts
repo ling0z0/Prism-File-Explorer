@@ -163,7 +163,7 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.ui.compose)
     implementation(libs.nextlib.media3ext)
-    implementation(libs.androidx.palette)
+    implementation(libs.androidx.palette.ktx)
 
     implementation(libs.sora.editor)
     implementation(libs.sora.editor.language.java)
