@@ -153,7 +153,6 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.icons.extended)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.ui.tooling.preview.android)
 
     // Other Jetpack & Android Libraries
     implementation(libs.androidx.datastore)
